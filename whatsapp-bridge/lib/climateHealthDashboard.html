@@ -1202,19 +1202,19 @@
         </div>
         <div class="kpi-mini-card">
           <div class="kpi-mini-top">
-            <span class="kpi-mini-title">KB Hit Rate</span>
+            <span class="kpi-mini-title">AI Reply Rate</span>
             <span class="kpi-mini-icon">🎯</span>
           </div>
           <div class="kpi-mini-val" style="color:var(--teal)" id="ov-kb-hit">100%</div>
-          <div class="kpi-mini-sub">Triage accuracy</div>
+          <div class="kpi-mini-sub">Model-answered turns</div>
         </div>
         <div class="kpi-mini-card">
           <div class="kpi-mini-top">
-            <span class="kpi-mini-title">KB Miss Rate</span>
+            <span class="kpi-mini-title">Unanswered Rate</span>
             <span class="kpi-mini-icon">❓</span>
           </div>
           <div class="kpi-mini-val" id="ov-kb-miss">0.0%</div>
-          <div class="kpi-mini-sub">Under 5% clinical threshold</div>
+          <div class="kpi-mini-sub">No model reply (target &lt;5%)</div>
         </div>
         <div class="kpi-mini-card">
           <div class="kpi-mini-top">
@@ -2610,9 +2610,20 @@ function render(d) {
   const active7d = d.ops?.users?.activeLast7d ?? (d.mapUsers || []).length;
   const newToday = d.ops?.users?.activeLast24h ?? (d.mapUsers || []).filter(u => u.active24h).length;
   const optedOut = Number(d.funnel?.optedOut ?? counters['user.opt_out'] ?? counters['consent.declined'] ?? 0) || 0;
-  const aiCalls = Number(counters['ai.call']) || 0;
-  const aiFails = Number(counters['ai.fail']) || 0;
-  const hitRate = aiCalls > 0 ? (((aiCalls - aiFails) / aiCalls) * 100).toFixed(1) : '100.0';
+  // AI reply success across ALL answering paths, not just the frontier fallback.
+  // Local-LLM successes return before 'ai.call' is incremented, and a frontier
+  // failure that Gemini then rescues is not a user-facing miss — counting only
+  // 'ai.call'/'ai.fail' reported a false ~100% miss while users were answered.
+  // A true miss is a turn that reached the no-model-reply fallback.
+  const localOk = Number(counters['ai.local_llm_success']) || 0;
+  const frontierCalls = Number(counters['ai.call']) || 0;
+  const frontierOk = Math.max(0, frontierCalls - (Number(counters['ai.fail']) || 0));
+  const geminiCalls = Number(counters['ai.fallback_gemini']) || 0;
+  const geminiOk = Math.max(0, geminiCalls - (Number(counters['ai.fallback_gemini_failed']) || 0));
+  const modelAnswered = localOk + frontierOk + geminiOk;
+  const noModelReply = Number(counters['ai.no_model_reply']) || 0;
+  const modelTurns = modelAnswered + noModelReply;
+  const hitRate = modelTurns > 0 ? ((modelAnswered / modelTurns) * 100).toFixed(1) : '100.0';
   const missRate = (100 - parseFloat(hitRate)).toFixed(1);
   const fullProfPct = totalUsers > 0 ? Math.round(((d.funnel?.locationShared ?? totalUsers) / totalUsers) * 100) : 0;
 
