@@ -75,7 +75,7 @@ def probe():
     log(f"largest single GPU: {biggest:.1f} GiB  (total {total:.1f} GiB)")
     # autocast needs native bfloat16 (Ampere or newer). T4 and V100 lack it.
     if not torch.cuda.is_bf16_supported():
-        log("VERDICT: this GPU has no bfloat16 support. Use an A100, L4 or H100.")
+        log("VERDICT: this GPU has no bfloat16 support. Use an A100 or H100 (40 GB+).")
         return False
     # The model is not sharded, so only the largest single device matters.
     if biggest < 32:
