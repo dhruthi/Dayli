@@ -2621,9 +2621,14 @@ function render(d) {
   const geminiCalls = Number(counters['ai.fallback_gemini']) || 0;
   const geminiOk = Math.max(0, geminiCalls - (Number(counters['ai.fallback_gemini_failed']) || 0));
   const modelAnswered = localOk + frontierOk + geminiOk;
+  // 'ai.local_router' is a turn served by the deterministic composer because
+  // local-only mode is set and no model ran. Those turns ARE answered, but not
+  // by a model, so they must sit in the denominator — otherwise a deployment
+  // where every turn takes that path reports a flawless 100% on zero samples.
+  const deterministicOnly = Number(counters['ai.local_router']) || 0;
   const noModelReply = Number(counters['ai.no_model_reply']) || 0;
-  const modelTurns = modelAnswered + noModelReply;
-  const hitRate = modelTurns > 0 ? ((modelAnswered / modelTurns) * 100).toFixed(1) : '100.0';
+  const modelTurns = modelAnswered + deterministicOnly + noModelReply;
+  const hitRate = modelTurns > 0 ? ((modelAnswered / modelTurns) * 100).toFixed(1) : '0.0';
   const missRate = (100 - parseFloat(hitRate)).toFixed(1);
   const fullProfPct = totalUsers > 0 ? Math.round(((d.funnel?.locationShared ?? totalUsers) / totalUsers) * 100) : 0;
 
